@@ -1,0 +1,17 @@
+[Unit]
+Description=HTTP and WebSocket router for OBS gadgets
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/gadget-router
+Restart=always
+RestartSec=1
+RuntimeDirectory=gadget-router
+RuntimeDirectoryMode=0700
+# Gadgets own their socket files, including across router restarts/stops.
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

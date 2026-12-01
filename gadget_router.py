@@ -260,17 +260,20 @@ def create_app(socket_dir, *, connect_timeout=3.0, debug_cors=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="127.0.0.1", help="Loopback listen address (default: 127.0.0.1)")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="Listen address (default: 127.0.0.1). Non-loopback addresses are accepted with a warning")
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument("--socket-dir", type=Path)
     parser.add_argument("--connect-timeout", type=float, default=3.0)
     parser.add_argument("--debug-cors", action="store_true", help="Allow cross-origin HTTP requests for debugging")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     try:
-        if not ipaddress.ip_address(args.host).is_loopback:
-            parser.error("--host must be a loopback IP address")
+        address = ipaddress.ip_address(args.host)
     except ValueError:
-        parser.error("--host must be a loopback IP address")
+        parser.error("--host must be an IP address")
+    if not address.is_loopback:
+        logging.warning("--host %s is not a loopback address; the service is reachable from other hosts", args.host)
     if not 1 <= args.port <= 65535 or args.connect_timeout <= 0:
         parser.error("port must be 1..65535 and connect-timeout must be positive")
     if args.socket_dir is None:
@@ -280,7 +283,6 @@ def main():
         args.socket_dir = Path(runtime) / "gadget-router"
     args.socket_dir = args.socket_dir.absolute()
     args.socket_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     web.run_app(create_app(args.socket_dir, connect_timeout=args.connect_timeout,
                            debug_cors=args.debug_cors), host=args.host, port=args.port)
 

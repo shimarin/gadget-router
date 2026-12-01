@@ -1,6 +1,6 @@
 # gadget-router
 
-OBSブラウザソース用ガジェットのHTTP・WebSocketアクセスを、loopbackの単一ポートからUnixドメインソケット（UDS）へ中継するPythonサービスです。
+OBSブラウザソース用ガジェットのHTTP・WebSocketアクセスを、単一ポート（既定はloopback）からUnixドメインソケット（UDS）へ中継するPythonサービスです。
 
 ```text
 http://127.0.0.1:18765/clock-a1b2c3d4/path?key=value
@@ -48,7 +48,7 @@ ExecStart=%h/.local/bin/gadget-router --port 18766
 
 | オプション | 既定値 | 説明 |
 |---|---|---|
-| `--host` | `127.0.0.1` | loopback IPのみ。`::1`も指定可能 |
+| `--host` | `127.0.0.1` | listen IPアドレス。非loopback（例: `::`）も指定可能ですが、起動時に警告を出力します |
 | `--port` | `18765` | listenポート |
 | `--socket-dir` | `$XDG_RUNTIME_DIR/gadget-router` | ガジェットsocketのディレクトリ |
 | `--connect-timeout` | `3` | UDS接続のタイムアウト秒数 |

@@ -9,6 +9,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import socket
 import struct
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, UnixConnector, WSMsgType, web
@@ -258,6 +259,33 @@ def create_app(socket_dir, *, connect_timeout=3.0, debug_cors=False):
     return app
 
 
+def create_listening_socket(host, port):
+    """リッスン用ソケットを作成してバインドする。
+
+    IPv6 の場合 `IPV6_V6ONLY=0` を設定し、`::` をデュアルスタック (IPv4+IPv6) にする。
+    asyncio は既定で IPv6 バインド時に `IPV6_V6ONLY=1` を立てるため、`::` だと
+    IPv4 接続を受け付けなくなる。ここでのみソケットを自作し、`web.run_app(sock=...)`
+    に渡すことで SockSite として維持する。(バインド後の V6ONLY 変更は Linux
+    カーネルが拒否するため、バインド前に設定する必要がある。)
+    """
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not infos:
+        raise OSError(f"cannot resolve host: {host!r}")
+    family, socktype, proto, _canon, sockaddr = infos[0]
+    sock = socket.socket(family, socktype, proto)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if family == socket.AF_INET6:
+            sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        sock.bind(sockaddr)
+        sock.listen(128)
+    except OSError:
+        sock.close()
+        raise
+    sock.setblocking(False)
+    return sock
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1",
@@ -283,8 +311,9 @@ def main():
         args.socket_dir = Path(runtime) / "gadget-router"
     args.socket_dir = args.socket_dir.absolute()
     args.socket_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    sock = create_listening_socket(args.host, args.port)
     web.run_app(create_app(args.socket_dir, connect_timeout=args.connect_timeout,
-                           debug_cors=args.debug_cors), host=args.host, port=args.port)
+                           debug_cors=args.debug_cors), sock=sock)
 
 
 if __name__ == "__main__":
